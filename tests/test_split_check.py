@@ -450,6 +450,8 @@ def test_label_distribution_reports_counts_and_rare_classes_missing_from_test(tm
         "column": "label",
         "train_counts": {"common": 2, "rare": 1},
         "test_counts": {"common": 2},
+        "train_fractions": {"common": 2 / 3, "rare": 1 / 3},
+        "test_fractions": {"common": 1.0},
         "missing_in_test": ["rare"],
         "missing_in_train": [],
     }
@@ -529,12 +531,69 @@ def test_cli_label_distribution_is_json_and_null_without_label_column(tmp_path):
         "column": "label",
         "train_counts": {"common": 1, "rare": 1},
         "test_counts": {"common": 1},
+        "train_fractions": {"common": 0.5, "rare": 0.5},
+        "test_fractions": {"common": 1.0},
         "missing_in_test": ["rare"],
         "missing_in_train": [],
     }
     assert "Label column:" not in text_without_labels.stdout
     assert "class counts:" not in text_without_labels.stdout
     assert "Classes missing" not in text_without_labels.stdout
+
+
+def test_label_distribution_fractions_match_hand_computed_shares(tmp_path):
+    header = ("source_id", "feature", "label")
+    train = write_csv(
+        tmp_path / "train.csv",
+        [("a", "1", "spam"), ("b", "2", "spam"), ("c", "3", "ham"), ("d", "4", "ham")],
+        header=header,
+    )
+    test = write_csv(
+        tmp_path / "test.csv",
+        [("e", "5", "spam"), ("f", "6", "ham"), ("g", "7", "ham"), ("h", "8", "ham")],
+        header=header,
+    )
+
+    distribution = check_split(train, test, "source_id", label_column="label")["label_distribution"]
+
+    assert distribution["train_fractions"] == {"ham": 0.5, "spam": 0.5}
+    assert distribution["test_fractions"] == {"ham": 0.75, "spam": 0.25}
+    assert sum(distribution["train_fractions"].values()) == 1.0
+    assert sum(distribution["test_fractions"].values()) == 1.0
+
+
+def test_cli_label_distribution_prints_class_percentages(tmp_path):
+    header = ("source_id", "feature", "label")
+    train = write_csv(
+        tmp_path / "train.csv",
+        [(f"t{i}", str(i), "spam" if i < 3 else "ham") for i in range(10)],
+        header=header,
+    )
+    test = write_csv(tmp_path / "test.csv", [("e", "1", "spam"), ("f", "2", "ham")], header=header)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ml_failure_lab",
+            "check-split",
+            str(train),
+            str(test),
+            "--id-column",
+            "source_id",
+            "--label-column",
+            "label",
+        ],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert '  "spam": 3 (30.0%)' in result.stdout
+    assert '  "ham": 7 (70.0%)' in result.stdout
+    assert '  "spam": 1 (50.0%)' in result.stdout
+    assert '  "ham": 1 (50.0%)' in result.stdout
 
 
 def test_require_all_classes_fails_when_a_class_is_missing_from_test(tmp_path):

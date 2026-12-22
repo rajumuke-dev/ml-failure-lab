@@ -182,6 +182,12 @@ def check_split(
             "column": label_column,
             "train_counts": dict(sorted(train_labels.items())),
             "test_counts": dict(sorted(test_labels.items())),
+            "train_fractions": {
+                label: count / train_rows for label, count in sorted(train_labels.items())
+            },
+            "test_fractions": {
+                label: count / test_rows for label, count in sorted(test_labels.items())
+            },
             "missing_in_test": sorted(train_classes - test_classes),
             "missing_in_train": sorted(test_classes - train_classes),
         }
