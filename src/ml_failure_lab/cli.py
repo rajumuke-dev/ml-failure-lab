@@ -105,11 +105,16 @@ def main(argv: list[str] | None = None) -> int:
             labels = result.get("label_distribution")
             if labels is not None:
                 print(f"Label column: {labels['column']}")
-                for split_name in ("train_counts", "test_counts"):
+                for split_name, fractions_name in (
+                    ("train_counts", "train_fractions"),
+                    ("test_counts", "test_fractions"),
+                ):
                     heading = "Training" if split_name == "train_counts" else "Test"
                     print(f"{heading} class counts:")
                     for label, count in labels[split_name].items():
-                        print(f"  {json.dumps(label, ensure_ascii=False)}: {count}")
+                        fraction = labels[fractions_name][label]
+                        name = json.dumps(label, ensure_ascii=False)
+                        print(f"  {name}: {count} ({fraction:.1%})")
                 print(
                     "Classes missing from test: "
                     + json.dumps(labels["missing_in_test"], ensure_ascii=False)

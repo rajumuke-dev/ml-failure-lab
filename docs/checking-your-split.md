@@ -12,7 +12,7 @@ The report counts shared IDs and affected test records, and lists up to five sor
 
 Add `--normalize-features` to compare feature rows after trimming outer whitespace, collapsing runs of inner whitespace to one space, and ignoring case, so `Alice Smith ,NYC` matches `alice  smith,nyc`. The examples then show normalized values. IDs and labels are still compared exactly. Equivalent finite numeric values also match (for example, `1` and `1.0`, or `0.50` and `0.5`). Finite values are compared without converting to binary floats. Normalized examples use fixed-point notation unless the adjusted exponent is outside -1000 to 1000 or the canonical exponent is below -1000; those values use scientific notation to avoid excessive zero padding. Nonfinite values such as `nan` and `inf` remain text. It does not catch typos, reordered words, or approximate numeric matches such as `0.5` versus `0.50001`.
 
-Add `--label-column` when you want to inspect class coverage as well. The report includes the count of each class in the training and test files, plus `missing_in_test` and `missing_in_train` lists. For example, a rare class present in training but absent from test is reported in `missing_in_test`. By default this is an informational check: it does not change the command's status or exit code. Add `--require-all-classes` (which needs `--label-column`) to make it a requirement: if any class is missing from either split, the status is `FAIL` and the command exits 1, and the report's `requirement` includes `all classes in both splits`. Using the flag without `--label-column` is invalid input and exits 2. Class names are included only when you explicitly request this option; without `--label-column`, `label_distribution` is `null` in JSON output and omitted from text output.
+Add `--label-column` when you want to inspect class coverage as well. The report includes the count of each class in the training and test files, plus `train_fractions` and `test_fractions` (each class's share of its split, summing to 1.0) and the `missing_in_test` and `missing_in_train` lists. For example, a rare class present in training but absent from test is reported in `missing_in_test`. By default this is an informational check: it does not change the command's status or exit code. Add `--require-all-classes` (which needs `--label-column`) to make it a requirement: if any class is missing from either split, the status is `FAIL` and the command exits 1, and the report's `requirement` includes `all classes in both splits`. Using the flag without `--label-column` is invalid input and exits 2. Class names are included only when you explicitly request this option; without `--label-column`, `label_distribution` is `null` in JSON output and omitted from text output.
 
 ```text
 python -m ml_failure_lab check-split train.csv test.csv --id-column source_id --label-column target --json
@@ -51,10 +51,10 @@ The class report includes these lines:
 
 ```text
 Training class counts:
-  "common": 3
-  "rare": 1
+  "common": 3 (75.0%)
+  "rare": 1 (25.0%)
 Test class counts:
-  "common": 2
+  "common": 2 (100.0%)
 Classes missing from test: ["rare"]
 Classes missing from training: []
 ```
