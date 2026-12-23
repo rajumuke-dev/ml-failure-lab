@@ -147,6 +147,25 @@ def check_split(
         read_rows(test_path, columns, time_column, label_column, normalize_features)
     )
     shared = train_ids & test_ids
+    train_by_norm: dict[str, list[str]] = {}
+    for identifier in train_ids:
+        train_by_norm.setdefault(identifier.strip().casefold(), []).append(identifier)
+    test_by_norm: dict[str, list[str]] = {}
+    for identifier in test_ids:
+        test_by_norm.setdefault(identifier.strip().casefold(), []).append(identifier)
+    near_pairs = sorted(
+        {
+            (train_id, test_id)
+            for norm, train_group in train_by_norm.items()
+            for train_id in train_group
+            for test_id in test_by_norm.get(norm, [])
+            if train_id != test_id
+        }
+    )
+    near_match_ids = {
+        "count": len(near_pairs),
+        "examples": [list(pair) for pair in near_pairs[:5]],
+    }
     shared_id_rows = sum(test_id_counts[identifier] for identifier in shared)
     feature_overlap = None
     if features:
@@ -216,6 +235,7 @@ def check_split(
         "test_unique_ids": len(test_ids),
         "shared_ids": len(shared),
         "shared_id_examples": sorted(shared)[:5],
+        "near_match_ids": near_match_ids,
         "affected_test_rows": shared_id_rows,
         "affected_test_fraction": shared_id_rows / test_rows,
         "exact_feature_overlap": feature_overlap,
