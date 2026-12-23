@@ -149,3 +149,6 @@ The report goes to stdout, which is why the step redirects it, and a failure mes
 This checks only identifiers and feature values in the columns you select. `1` and `1.0` match only with `--normalize-features`. It does not check approximate duplicates, whether labels were available at prediction time, fitted preprocessing, model selection or whether IDs were assigned correctly. Passing the selected ID requirement does not certify the whole evaluation.
 
 Both files are processed in a streaming pass. The checker retains unique IDs, exact feature-row counts, optional class counts, and time bounds rather than complete row lists; memory use therefore grows with the number of distinct checked values. Very high-cardinality files can still require substantial memory. Blank checked features must be addressed explicitly before running the check. No new dependencies are needed.
+
+`near_match_ids` warns about IDs differing only by case or surrounding spaces (`count` and up to five `examples` pairs). It does not change `shared_ids`, status, or exit codes; the CLI prints a near match line only when count is above zero.
+
