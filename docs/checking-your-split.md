@@ -150,5 +150,5 @@ This checks only identifiers and feature values in the columns you select. `1` a
 
 Both files are processed in a streaming pass. The checker retains unique IDs, exact feature-row counts, optional class counts, and time bounds rather than complete row lists; memory use therefore grows with the number of distinct checked values. Very high-cardinality files can still require substantial memory. Blank checked features must be addressed explicitly before running the check. No new dependencies are needed.
 
-`near_match_ids` warns about IDs differing only by case or surrounding spaces (`count` and up to five `examples` pairs). It does not change `shared_ids`, status, or exit codes; the CLI prints a near match line only when count is above zero.
+`near_match_ids` warns about IDs differing only by case or surrounding spaces. Its `count` is the number of normalized IDs (after trimming spaces and folding case) found in both files with no exact spelling in common, not the number of spelling pairs, and `examples` shows up to five spelling pairs. An ID with an exact spelling in both files is skipped, so train `P01` with test `P01` and `p01` counts as zero here and is reported through `shared_ids` instead. This warning does not change `shared_ids`, status, or exit codes; the CLI prints a near match line only when count is above zero.
 
