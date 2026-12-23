@@ -17,12 +17,8 @@ def write_csv(path, rows, header=("source_id", "feature")):
 
 
 def test_near_match_ids_case_space_exact_and_require_new(tmp_path):
-    train = write_csv(
-        tmp_path / "train.csv", [("P01", "1"), ("P02", "2"), ("P03", "3")]
-    )
-    test = write_csv(
-        tmp_path / "test.csv", [("p01", "1"), ("P02 ", "2"), ("P03", "3")]
-    )
+    train = write_csv(tmp_path / "train.csv", [("P01", "1"), ("P02", "2"), ("P03", "3")])
+    test = write_csv(tmp_path / "test.csv", [("p01", "1"), ("P02 ", "2"), ("P03", "3")])
     report = check_split(train, test, "source_id", ["feature"])
     assert report["shared_ids"] == 1
     assert report["near_match_ids"] == {
@@ -31,7 +27,9 @@ def test_near_match_ids_case_space_exact_and_require_new(tmp_path):
     }
     near_only_train = write_csv(tmp_path / "near_train.csv", [("P01", "1")])
     near_only_test = write_csv(tmp_path / "near_test.csv", [("p01 ", "1")])
-    near_only = check_split(near_only_train, near_only_test, "source_id", ["feature"])
+    near_only = check_split(
+        near_only_train, near_only_test, "source_id", require_new_ids=True
+    )
     assert near_only["status"] == "PASS"
     assert near_only["near_match_ids"]["count"] == 1
     required = check_split(
