@@ -153,17 +153,21 @@ def check_split(
     test_by_norm: dict[str, list[str]] = {}
     for identifier in test_ids:
         test_by_norm.setdefault(identifier.strip().casefold(), []).append(identifier)
+    near_norms = sorted(
+        norm
+        for norm, train_group in train_by_norm.items()
+        if norm in test_by_norm and not set(train_group) & set(test_by_norm[norm])
+    )
     near_pairs = sorted(
         {
             (train_id, test_id)
-            for norm, train_group in train_by_norm.items()
-            for train_id in train_group
-            for test_id in test_by_norm.get(norm, [])
-            if train_id != test_id
+            for norm in near_norms
+            for train_id in train_by_norm[norm]
+            for test_id in test_by_norm[norm]
         }
     )
     near_match_ids = {
-        "count": len(near_pairs),
+        "count": len(near_norms),
         "examples": [list(pair) for pair in near_pairs[:5]],
     }
     shared_id_rows = sum(test_id_counts[identifier] for identifier in shared)
