@@ -59,8 +59,17 @@ def read_rows(
     time_column: str | None = None,
     label_column: str | None = None,
     normalize_features: bool = False,
-) -> tuple[int, set[str], Counter, Counter, Counter, datetime | None, datetime | None]:
-    """Stream checked columns, retaining only IDs, feature/label counts, and time bounds."""
+) -> tuple[
+    int,
+    set[str],
+    Counter,
+    Counter,
+    Counter,
+    datetime | None,
+    datetime | None,
+    dict[tuple[str, ...], set[str]],
+]:
+    """Stream IDs, feature/label counts and associations, and time bounds."""
     wanted = [
         *columns,
         *([time_column] if time_column else []),
@@ -70,6 +79,7 @@ def read_rows(
     identifier_counts: Counter = Counter()
     feature_counts: Counter = Counter()
     label_counts: Counter = Counter()
+    feature_labels: dict[tuple[str, ...], set[str]] = {}
     row_count = 0
     earliest_time = None
     latest_time = None
@@ -91,12 +101,13 @@ def read_rows(
             identifiers.add(row[columns[0]])
             identifier_counts[row[columns[0]]] += 1
             if len(columns) > 1:
-                if normalize_features:
-                    feature_counts[
-                        tuple(normalize_feature(row[column]) for column in columns[1:])
-                    ] += 1
-                else:
-                    feature_counts[tuple(row[column] for column in columns[1:])] += 1
+                feature_row = tuple(
+                    normalize_feature(row[column]) if normalize_features else row[column]
+                    for column in columns[1:]
+                )
+                feature_counts[feature_row] += 1
+                if label_column:
+                    feature_labels.setdefault(feature_row, set()).add(row[label_column])
             if label_column:
                 label_counts[row[label_column]] += 1
             if time_column:
@@ -113,6 +124,7 @@ def read_rows(
         label_counts,
         latest_time,
         earliest_time,
+        feature_labels,
     )
 
 
@@ -140,12 +152,26 @@ def check_split(
     columns = [id_column, *features]
     if label_column is not None and (label_column in columns or label_column == time_column):
         raise ValueError("The label column must be its own column.")
-    train_rows, train_ids, _, train_counts, train_labels, latest_train, earliest_train = read_rows(
-        train_path, columns, time_column, label_column, normalize_features
-    )
-    (test_rows, test_ids, test_id_counts, test_counts, test_labels, latest_test, earliest_test) = (
-        read_rows(test_path, columns, time_column, label_column, normalize_features)
-    )
+    (
+        train_rows,
+        train_ids,
+        _,
+        train_counts,
+        train_labels,
+        latest_train,
+        earliest_train,
+        train_feature_labels,
+    ) = read_rows(train_path, columns, time_column, label_column, normalize_features)
+    (
+        test_rows,
+        test_ids,
+        test_id_counts,
+        test_counts,
+        test_labels,
+        latest_test,
+        earliest_test,
+        test_feature_labels,
+    ) = read_rows(test_path, columns, time_column, label_column, normalize_features)
     shared = train_ids & test_ids
     train_by_norm: dict[str, list[str]] = {}
     for identifier in train_ids:
@@ -177,6 +203,14 @@ def check_split(
         matching_feature_rows = sum(test_counts[row] for row in repeated)
         feature_overlap = {
             "distinct_shared_rows": len(repeated),
+            "conflicting_label_rows": (
+                sum(
+                    len(train_feature_labels[row] | test_feature_labels[row]) > 1
+                    for row in repeated
+                )
+                if label_column is not None
+                else None
+            ),
             "affected_test_rows": matching_feature_rows,
             "affected_test_fraction": matching_feature_rows / test_rows,
             "matching_train_test_pairs": sum(

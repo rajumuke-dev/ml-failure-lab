@@ -49,6 +49,7 @@ def test_shared_ids_are_informational_unless_new_ids_are_required(tmp_path):
         "affected_test_rows": 2,
         "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 2,
+        "conflicting_label_rows": None,
         "examples": [["1"]],
     }
     assert report["shared_id_examples"] == ["private-A"]
@@ -319,6 +320,7 @@ def test_two_feature_columns_are_compared_as_complete_rows(tmp_path):
         "affected_test_rows": 0,
         "affected_test_fraction": 0.0,
         "matching_train_test_pairs": 0,
+        "conflicting_label_rows": None,
         "examples": [],
     }
 
@@ -352,6 +354,7 @@ def test_repeated_complete_feature_rows_are_counted(tmp_path):
         "affected_test_rows": 2,
         "affected_test_fraction": 2 / 3,
         "matching_train_test_pairs": 4,
+        "conflicting_label_rows": None,
         "examples": [["red", "small"]],
     }
 
@@ -378,6 +381,7 @@ def test_streamed_counts_preserve_repeated_ids_and_feature_rows_on_both_sides(tm
         "affected_test_rows": 3,
         "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 5,
+        "conflicting_label_rows": None,
         "examples": [["blue"], ["red"]],
     }
 
@@ -896,6 +900,7 @@ def test_normalize_features_matches_rows_that_differ_only_by_case_and_spacing(tm
         "affected_test_rows": 1,
         "affected_test_fraction": 1.0,
         "matching_train_test_pairs": 1,
+        "conflicting_label_rows": None,
         "examples": [["alice smith", "nyc"]],
     }
 
@@ -1248,3 +1253,88 @@ def test_cli_prints_all_four_bounds_in_text_and_json(tmp_path):
         "Latest test time",
     ):
         assert label not in no_time.stdout
+
+
+@pytest.mark.parametrize(
+    "train_pairs,test_pairs,normalize,expected",
+    [
+        ([("same", "spam")], [("same", "spam")], False, 0),
+        ([("same", "spam")], [("same", "ham")], False, 1),
+        ([("same", "spam"), ("same", "ham")], [("same", "spam")], False, 1),
+        ([("same", "spam")], [("same", "spam"), ("same", "ham")], False, 1),
+        ([("one", "spam"), ("two", "ham")], [("one", "ham"), ("two", "spam")], False, 2),
+        ([("other", "spam"), ("other", "ham")], [("different", "spam")], False, 0),
+        ([("Same", "spam")], [(" same ", "ham")], False, 0),
+        ([("Same", "spam")], [(" same ", "ham")], True, 1),
+        ([("Same", "Spam")], [(" same ", "spam")], True, 1),
+        ([("Same", "spam ")], [(" same ", "spam")], True, 1),
+    ],
+)
+def test_shared_features_with_conflicting_labels(
+    tmp_path, train_pairs, test_pairs, normalize, expected
+):
+    header = ("source_id", "feature", "label")
+    train = write_csv(
+        tmp_path / "train.csv",
+        [(f"train-{i}", feature, label) for i, (feature, label) in enumerate(train_pairs)],
+        header,
+    )
+    test = write_csv(
+        tmp_path / "test.csv",
+        [(f"test-{i}", feature, label) for i, (feature, label) in enumerate(test_pairs)],
+        header,
+    )
+    report = check_split(
+        train,
+        test,
+        "source_id",
+        ["feature"],
+        require_new_ids=True,
+        label_column="label",
+        normalize_features=normalize,
+    )
+    assert report["exact_feature_overlap"]["conflicting_label_rows"] == expected
+    assert report["status"] == "PASS"  # Conflicts do not change the ID requirement.
+
+
+def test_shared_feature_label_conflicts_are_null_without_labels(tmp_path):
+    train = write_csv(tmp_path / "train.csv", [("a", "same")])
+    test = write_csv(tmp_path / "test.csv", [("b", "same")])
+    report = check_split(train, test, "source_id", ["feature"])
+    assert report["exact_feature_overlap"]["conflicting_label_rows"] is None
+
+
+@pytest.mark.parametrize("test_label, expected", [("spam", 0), ("ham", 1)])
+@pytest.mark.parametrize("with_labels", [False, True])
+@pytest.mark.parametrize("as_json", [False, True])
+def test_cli_reports_conflicting_label_rows(tmp_path, with_labels, as_json, test_label, expected):
+    header = ("source_id", "feature", "label")
+    train = write_csv(tmp_path / "train.csv", [("a", "same", "spam")], header)
+    test = write_csv(tmp_path / "test.csv", [("b", "same", test_label)], header)
+    args = [
+        sys.executable,
+        "-m",
+        "ml_failure_lab",
+        "check-split",
+        str(train),
+        str(test),
+        "--id-column",
+        "source_id",
+        "--features",
+        "feature",
+    ]
+    if with_labels:
+        args.extend(["--label-column", "label"])
+    if as_json:
+        args.append("--json")
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    if as_json:
+        report = json.loads(result.stdout)
+        assert report["exact_feature_overlap"]["conflicting_label_rows"] == (
+            expected if with_labels else None
+        )
+    elif with_labels:
+        assert f"Shared feature rows with conflicting labels: {expected}" in result.stdout
+    else:
+        assert "Shared feature rows with conflicting labels:" not in result.stdout
