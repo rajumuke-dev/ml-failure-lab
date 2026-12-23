@@ -27,14 +27,10 @@ def test_near_match_ids_case_space_exact_and_require_new(tmp_path):
     }
     near_only_train = write_csv(tmp_path / "near_train.csv", [("P01", "1")])
     near_only_test = write_csv(tmp_path / "near_test.csv", [("p01 ", "1")])
-    near_only = check_split(
-        near_only_train, near_only_test, "source_id", require_new_ids=True
-    )
+    near_only = check_split(near_only_train, near_only_test, "source_id", require_new_ids=True)
     assert near_only["status"] == "PASS"
     assert near_only["near_match_ids"]["count"] == 1
-    required = check_split(
-        near_only_train, near_only_test, "source_id", require_new_ids=True
-    )
+    required = check_split(near_only_train, near_only_test, "source_id", require_new_ids=True)
     assert required["status"] == "PASS"
 
 
