@@ -30,8 +30,10 @@ def test_near_match_ids_case_space_exact_and_require_new(tmp_path):
     near_only = check_split(near_only_train, near_only_test, "source_id", require_new_ids=True)
     assert near_only["status"] == "PASS"
     assert near_only["near_match_ids"]["count"] == 1
-    required = check_split(near_only_train, near_only_test, "source_id", require_new_ids=True)
-    assert required["status"] == "PASS"
+    exact_train = write_csv(tmp_path / "exact_train.csv", [("P01", "1")])
+    exact_test = write_csv(tmp_path / "exact_test.csv", [("P01", "1"), ("p01", "1")])
+    exact = check_split(exact_train, exact_test, "source_id")
+    assert exact["near_match_ids"] == {"count": 0, "examples": []}
 
 
 def test_shared_ids_are_informational_unless_new_ids_are_required(tmp_path):
