@@ -95,6 +95,11 @@ def main(argv: list[str] | None = None) -> int:
                     else "Exact shared feature rows"
                 )
                 print(f"{feature_label}: {overlap['distinct_shared_rows']}")
+                if overlap["conflicting_label_rows"] is not None:
+                    print(
+                        "Shared feature rows with conflicting labels: "
+                        f"{overlap['conflicting_label_rows']}"
+                    )
                 print(
                     f"Test rows with matching features: {overlap['affected_test_rows']} "
                     f"({overlap['affected_test_fraction']:.1%})"

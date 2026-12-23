@@ -18,6 +18,14 @@ Add `--label-column` when you want to inspect class coverage as well. The report
 python -m ml_failure_lab check-split train.csv test.csv --id-column source_id --label-column target --json
 ```
 
+With both `--features` and `--label-column`, `exact_feature_overlap.conflicting_label_rows`
+counts distinct shared feature rows carrying more than one label across the two
+files, including repeated rows with mixed labels. Feature keys follow
+`--normalize-features`, but labels are compared exactly, including case and spaces.
+Without `--label-column`, this value is `null` and the text line is omitted.
+Conflicts are informational: they do not change the status or exit code. They can
+suggest a labeling problem or a missing feature, but do not prove one.
+
 ## Read the overlap percentages
 
 The report divides each `affected_test_rows` count by `test_rows`. In JSON, `affected_test_fraction` measures the share of test rows whose ID appears in training. With `--features`, `exact_feature_overlap.affected_test_fraction` measures the share whose selected feature values appear together in a training row.
