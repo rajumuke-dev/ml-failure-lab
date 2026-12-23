@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{result['status']}: {result['requirement']}")
             print(f"Shared IDs: {result['shared_ids']}")
-            near = result.get("near_match_ids") or {"count": 0, "examples": []}
+            near = result["near_match_ids"]
             if near["count"]:
                 print(
                     f"Near match IDs (case or space only): {near['count']} "
