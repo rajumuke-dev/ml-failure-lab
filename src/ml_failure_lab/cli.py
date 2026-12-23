@@ -75,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{result['status']}: {result['requirement']}")
             print(f"Shared IDs: {result['shared_ids']}")
+            near = result.get("near_match_ids") or {"count": 0, "examples": []}
+            if near["count"]:
+                print(f"Near match IDs (case or space only): {near['count']} {json.dumps(near['examples'])}")
             if result["shared_id_examples"]:
                 print(f"Example shared IDs: {', '.join(result['shared_id_examples'])}")
             print(
