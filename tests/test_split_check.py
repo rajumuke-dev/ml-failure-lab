@@ -1338,3 +1338,97 @@ def test_cli_reports_conflicting_label_rows(tmp_path, with_labels, as_json, test
         assert f"Shared feature rows with conflicting labels: {expected}" in result.stdout
     else:
         assert "Shared feature rows with conflicting labels:" not in result.stdout
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+@pytest.mark.parametrize("require_new", [False, True])
+def test_cli_no_examples_preserves_report_without_values(tmp_path, as_json, require_new):
+    header = ("source_id", "feature", "label")
+    train = write_csv(
+        tmp_path / "train.csv",
+        [
+            ("private-exact-id", "private-feature-value", "class-a"),
+            ("Private-Near-ID", "other-feature", "class-b"),
+        ],
+        header,
+    )
+    test = write_csv(
+        tmp_path / "test.csv",
+        [
+            ("private-exact-id", "private-feature-value", "class-b"),
+            ("private-near-id ", "test-feature", "class-a"),
+        ],
+        header,
+    )
+    args = [
+        sys.executable,
+        "-m",
+        "ml_failure_lab",
+        "check-split",
+        str(train),
+        str(test),
+        "--id-column",
+        "source_id",
+        "--features",
+        "feature",
+        "--label-column",
+        "label",
+    ]
+    if require_new:
+        args.extend(["--require-new-ids", "--require-new-features"])
+    if as_json:
+        args.append("--json")
+    default = subprocess.run(args, text=True, capture_output=True, check=False)
+    hidden = subprocess.run([*args, "--no-examples"], text=True, capture_output=True, check=False)
+    assert default.returncode == hidden.returncode == int(require_new), hidden.stderr
+    assert default.stderr == hidden.stderr == ""
+    for value in (
+        "private-exact-id",
+        "Private-Near-ID",
+        "private-near-id",
+        "private-feature-value",
+    ):
+        assert value in default.stdout
+        assert value not in hidden.stdout
+    # Suppression does not remove class names or the corresponding counts.
+    assert "class-a" in hidden.stdout
+    assert "class-b" in hidden.stdout
+    if as_json:
+        expected = json.loads(default.stdout)
+        assert expected["shared_id_examples"] == ["private-exact-id"]
+        assert expected["near_match_ids"]["examples"] == [["Private-Near-ID", "private-near-id "]]
+        assert expected["exact_feature_overlap"]["examples"] == [["private-feature-value"]]
+        expected["shared_id_examples"] = None
+        expected["near_match_ids"]["examples"] = None
+        expected["exact_feature_overlap"]["examples"] = None
+        assert json.loads(hidden.stdout) == expected
+    else:
+        expected_lines = [
+            line
+            for line in default.stdout.splitlines()
+            if not line.startswith(("Example shared IDs:", "Example shared feature rows:"))
+        ]
+        near_index = next(
+            i for i, line in enumerate(expected_lines) if line.startswith("Near match IDs")
+        )
+        expected_lines[near_index] = "Near match IDs (case or space only): 1"
+        assert hidden.stdout.splitlines() == expected_lines
+
+
+@pytest.mark.parametrize("features", [None, ["feature"]])
+def test_no_examples_distinguishes_hidden_from_empty(tmp_path, features):
+    train = write_csv(tmp_path / "train.csv", [("train-only", "one")])
+    test = write_csv(tmp_path / "test.csv", [("test-only", "two")])
+    default = check_split(train, test, "source_id", features, require_new_ids=True)
+    hidden = check_split(train, test, "source_id", features, require_new_ids=True, no_examples=True)
+    assert default["status"] == "PASS"
+    assert default["shared_id_examples"] == []
+    assert default["near_match_ids"] == {"count": 0, "examples": []}
+    default["shared_id_examples"] = None
+    default["near_match_ids"]["examples"] = None
+    if features:
+        assert default["exact_feature_overlap"]["examples"] == []
+        default["exact_feature_overlap"]["examples"] = None
+    else:
+        assert default["exact_feature_overlap"] is None
+    assert hidden == default

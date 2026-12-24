@@ -139,6 +139,7 @@ def check_split(
     normalize_features: bool = False,
     require_all_classes: bool = False,
     require_new_features: bool = False,
+    no_examples: bool = False,
 ) -> dict:
     features = features or []
     if require_all_classes and label_column is None:
@@ -184,18 +185,17 @@ def check_split(
         for norm, train_group in train_by_norm.items()
         if norm in test_by_norm and not set(train_group) & set(test_by_norm[norm])
     )
-    near_pairs = sorted(
-        {
-            (train_id, test_id)
-            for norm in near_norms
-            for train_id in train_by_norm[norm]
-            for test_id in test_by_norm[norm]
-        }
-    )
-    near_match_ids = {
-        "count": len(near_norms),
-        "examples": [list(pair) for pair in near_pairs[:5]],
-    }
+    near_match_ids = {"count": len(near_norms), "examples": None}
+    if not no_examples:
+        near_pairs = sorted(
+            {
+                (train_id, test_id)
+                for norm in near_norms
+                for train_id in train_by_norm[norm]
+                for test_id in test_by_norm[norm]
+            }
+        )
+        near_match_ids["examples"] = [list(pair) for pair in near_pairs[:5]]
     shared_id_rows = sum(test_id_counts[identifier] for identifier in shared)
     feature_overlap = None
     if features:
@@ -216,7 +216,7 @@ def check_split(
             "matching_train_test_pairs": sum(
                 train_counts[row] * test_counts[row] for row in repeated
             ),
-            "examples": [list(row) for row in sorted(repeated)[:5]],
+            "examples": None if no_examples else [list(row) for row in sorted(repeated)[:5]],
         }
     time_order = None
     if time_column:
@@ -272,7 +272,7 @@ def check_split(
         "train_unique_ids": len(train_ids),
         "test_unique_ids": len(test_ids),
         "shared_ids": len(shared),
-        "shared_id_examples": sorted(shared)[:5],
+        "shared_id_examples": None if no_examples else sorted(shared)[:5],
         "near_match_ids": near_match_ids,
         "affected_test_rows": shared_id_rows,
         "affected_test_fraction": shared_id_rows / test_rows,
