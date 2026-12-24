@@ -42,6 +42,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Match feature rows by normalized text and equivalent finite numeric values",
     )
+    split_parser.add_argument(
+        "--no-examples",
+        action="store_true",
+        help="Omit shared ID, near-match ID and feature-row examples from the report",
+    )
     split_parser.add_argument("--json", action="store_true")
     run_parser = commands.add_parser("run", help="Compare the incorrect and corrected approaches")
     run_parser.add_argument("case", choices=CASES)
@@ -66,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
                 normalize_features=args.normalize_features,
                 require_all_classes=args.require_all_classes,
                 require_new_features=args.require_new_features,
+                no_examples=args.no_examples,
             )
         except (OSError, UnicodeError, csv.Error, ValueError) as error:
             parser.exit(2, f"Invalid split input: {error}\n")
@@ -77,10 +83,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Shared IDs: {result['shared_ids']}")
             near = result["near_match_ids"]
             if near["count"]:
-                print(
-                    f"Near match IDs (case or space only): {near['count']} "
-                    f"{json.dumps(near['examples'])}"
-                )
+                near_line = f"Near match IDs (case or space only): {near['count']}"
+                if near["examples"] is not None:
+                    near_line += f" {json.dumps(near['examples'])}"
+                print(near_line)
             if result["shared_id_examples"]:
                 print(f"Example shared IDs: {', '.join(result['shared_id_examples'])}")
             print(
